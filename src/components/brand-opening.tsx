@@ -84,7 +84,7 @@ function LoadingScreen({ onComplete }: { onComplete: () => void }) {
 
     const tick = (now: number) => {
       if (disposed) return;
-      const duration = media.matches ? 160 : 1900;
+      const duration = media.matches ? 160 : 4000;
       const elapsed = now - started;
       const timedProgress = Math.floor(Math.min(elapsed / duration, 1) * 100);
       const next = imageReady ? timedProgress : Math.min(timedProgress, 94);
