@@ -1,5 +1,118 @@
 @import "tailwindcss";
+@import "@fontsource-variable/sora";
+
+:root {
+  color-scheme: light;
+  --beile-pearl: #f7f8fc;
+  --beile-alabaster: #edf0f7;
+  --beile-indigo: #576a94;
+  --beile-purple: #543254;
+  --beile-graphite: #1d202b;
+  --beile-muted: #5a5d5e;
+}
 
 body {
-  font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+  background: var(--beile-pearl);
+  color: var(--beile-graphite);
+  font-family: "Sora Variable", sans-serif;
+}
+
+.brand-opening,
+.site-shell {
+  background-color: var(--beile-pearl);
+  background-image: radial-gradient(ellipse at 50% 44%, #fff 0%, var(--beile-pearl) 49%, var(--beile-alabaster) 100%);
+}
+
+.brand-opening {
+  min-height: 100svh;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 500ms ease, transform 500ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.brand-opening[data-exiting="true"] {
+  opacity: 0;
+  transform: scale(1.025);
+  pointer-events: none;
+}
+
+.opening-eyebrow,
+.opening-signoff {
+  color: var(--beile-indigo);
+}
+
+.opening-composition {
+  transform: translateY(-16px);
+}
+
+.orbit-stage {
+  width: min(480px, 88vw, 58svh);
+  aspect-ratio: 1;
+}
+
+.orbit-geometry {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.orbit {
+  transform-origin: 240px 240px;
+}
+
+.orbit-outer {
+  animation: orbit-turn 32s linear infinite;
+}
+
+.orbit-inner {
+  animation: orbit-turn 44s linear infinite reverse;
+}
+
+.opening-progress {
+  margin-top: 16px;
+}
+
+.progress-track {
+  background: #e1e5f0;
+}
+
+.progress-fill {
+  background: linear-gradient(90deg, var(--beile-indigo), var(--beile-purple));
+}
+
+.opening-status,
+.replay-button {
+  color: var(--beile-muted);
+}
+
+.opening-percent {
+  color: var(--beile-indigo);
+}
+
+.logo-fallback {
+  font-family: Georgia, serif;
+  font-size: 48px;
+  color: var(--beile-purple);
+}
+
+@keyframes orbit-turn {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-height: 500px) {
+  .orbit-stage { width: min(240px, 50svh); }
+  .opening-logo { width: 128px; }
+  .opening-composition { transform: translateY(-8px); }
+  .opening-eyebrow { top: 16px; }
+  .opening-signoff { bottom: 16px; }
+  .opening-progress { margin-top: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit { animation: none; }
+  .brand-opening { transition: opacity 120ms ease; }
+  .brand-opening[data-exiting="true"] { transform: none; }
+  .replay-button { transition: none; }
 }

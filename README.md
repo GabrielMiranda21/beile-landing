@@ -27,6 +27,19 @@ npm run typecheck
 
 ## Estado inicial
 
-Este primeiro commit registra a configuração do projeto. A página contém apenas um marcador da Beile. A tela de loading e as seções institucionais serão construídas em seguida.
+O projeto inclui a abertura light da Beile, com logo original exportada do Figma, geometria orbital em SVG, fonte Sora local e progresso editorial. A landing page completa será construída em seguida.
+
+A abertura respeita uma duração mínima de 1,9s, aguarda a imagem ser carregada e decodificada, e sai com uma transição de 500ms. Com movimento reduzido, as órbitas param e os tempos diminuem. Em erro ou demora excessiva da imagem, há fallback para não impedir acesso ao site. O percentual representa a sequência de abertura, não bytes de rede.
+
+O botão no rodapé permite rever a abertura. Durante a animação, o conteúdo abaixo fica inerte; o foco retorna ao botão após a repetição.
+
+## Testes de navegador
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
+
+Para usar um Chrome instalado, defina `PLAYWRIGHT_CHANNEL=chrome`. Os testes cobrem duração mínima, estados editoriais, logo lenta, erro de imagem, movimento reduzido, mobile e repetição com retorno do foco. As capturas ficam em `test-results/`.
 
 Não há backend, autenticação, formulário de captação ou variáveis de ambiente necessários nesta etapa. Arquivos .env, dependências e arquivos gerados estão ignorados pelo Git.

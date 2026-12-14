@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   experimental: {
     // Keep Tailwind evaluation in-process in restricted development environments.
     turbopackPluginRuntimeStrategy: "workerThreads",
