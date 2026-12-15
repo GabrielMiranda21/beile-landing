@@ -25,13 +25,13 @@ npm run build
 npm run typecheck
 ```
 
-## Estado inicial
+## Header, hero e abertura
 
-O projeto inclui a abertura light da Beile, com logo original exportada do Figma, geometria orbital em SVG, fonte Sora local e progresso editorial. A landing page completa será construída em seguida.
+O header segue o frame institucional do Figma: cápsula com logo original, Login e Cadastre-se. A hero usa o título e a descrição do layout, com chamadas para criar uma página e conhecer o funcionamento. Há uma seção introdutória com três passos. Login e cadastro abrem mensagens de disponibilidade; ainda não há autenticação ou coleta de dados.
 
-A abertura respeita uma duração mínima de 4s, aguarda a imagem ser carregada e decodificada, e sai com uma transição de 500ms. Com movimento reduzido, as órbitas param e os tempos diminuem. Em erro ou demora excessiva da imagem, há fallback para não impedir acesso ao site. O percentual representa a sequência de abertura, não bytes de rede.
+A abertura aguarda a logo e o vídeo, com mínimo de 1,2s e saída de 500ms. Em seguida, o vídeo aprovado toca automaticamente, sem áudio e sem loop. Em 2,85s da reprodução, a interface começa a aparecer. Ao terminar, o vídeo dá lugar ao último frame extraído, com gradientes lentos e estrelas cintilantes em CSS. O scroll é livre após o loading. O percentual representa a preparação da abertura, não bytes de rede.
 
-O botão no rodapé permite rever a abertura. Durante a animação, o conteúdo abaixo fica inerte; o foco retorna ao botão após a repetição.
+Há botão para pular a introdução e rever a experiência no rodapé. Movimento reduzido pula o vídeo e mantém o fundo estático. Erro de mídia, reprodução recusada ou demora excessiva liberam a hero. O vídeo atual é horizontal; no celular usa recorte central provisório, até existir um arquivo vertical próprio.
 
 ## Testes de navegador
 

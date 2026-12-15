@@ -37,12 +37,15 @@ function OrbitGeometry() {
   );
 }
 
-function LoadingScreen({ onComplete }: { onComplete: () => void }) {
+export function LoadingScreen({ onComplete, minimumDuration = 4000, resourceReady = true }: { onComplete: () => void; minimumDuration?: number; resourceReady?: boolean }) {
   const [progress, setProgress] = useState(0);
   const [exiting, setExiting] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const logoRef = useRef<HTMLImageElement>(null);
   const screenRef = useRef<HTMLDivElement>(null);
+  const resourceReadyRef = useRef(resourceReady);
+
+  useEffect(() => { resourceReadyRef.current = resourceReady; }, [resourceReady]);
 
   useEffect(() => {
     const image = logoRef.current;
@@ -80,14 +83,14 @@ function LoadingScreen({ onComplete }: { onComplete: () => void }) {
       else failed();
     }
     // A stalled asset must never lock the visitor out of the site.
-    const assetTimeout = setTimeout(failed, 8000);
+    const assetTimeout = setTimeout(() => { resourceReadyRef.current = true; failed(); }, 8000);
 
     const tick = (now: number) => {
       if (disposed) return;
-      const duration = media.matches ? 160 : 4000;
+      const duration = media.matches ? 160 : minimumDuration;
       const elapsed = now - started;
       const timedProgress = Math.floor(Math.min(elapsed / duration, 1) * 100);
-      const next = imageReady ? timedProgress : Math.min(timedProgress, 94);
+      const next = imageReady && resourceReadyRef.current ? timedProgress : Math.min(timedProgress, 94);
       setProgress(next);
 
       if (next === 100) {
@@ -114,7 +117,7 @@ function LoadingScreen({ onComplete }: { onComplete: () => void }) {
         previousFocus.focus({ preventScroll: true });
       }
     };
-  }, [onComplete]);
+  }, [onComplete, minimumDuration]);
 
   const message = imageFailed
     ? "A abertura está pronta. Vamos continuar."

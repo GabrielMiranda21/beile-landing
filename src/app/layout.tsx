@@ -5,6 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Beile",
   description: "Agendamento para profissionais de beleza e bem-estar.",
+  icons: { icon: "/beile-logo.svg" },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

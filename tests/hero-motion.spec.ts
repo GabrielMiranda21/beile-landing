@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("motion study can be paused, scrubbed and previewed with readable copy", async ({ page }) => {
   await page.goto("/teste-hero");
+  await expect.poll(() => page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => canvas.width)).toBeGreaterThan(300);
   const timeline = page.getByRole("slider", { name: "Posição da animação" });
   await timeline.fill("3");
   await expect(page.getByRole("button", { name: "Continuar" })).toBeVisible();
