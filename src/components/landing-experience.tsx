@@ -6,6 +6,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { LoadingScreen } from "./brand-opening";
 
 type Stage = "loading" | "intro" | "ambient";
+const PORTRAIT_MEDIA = "(max-width: 1024px) and (orientation: portrait)";
 const STARS = Array.from({ length: 72 }, (_, i) => {
   const n = (seed: number) => { let v = Math.imul(seed ^ 61, 0x45d9f3b); v ^= v >>> 16; v = Math.imul(v, 0x45d9f3b); return (v >>> 0) / 4294967296; };
   let x = n(i + 1) * 100;
@@ -56,7 +57,7 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
   }, []);
 
   const begin = useCallback(() => {
-    if (reducedRef.current || !videoRef.current || videoRef.current.error) { finish(); return; }
+    if (reducedRef.current || !videoRef.current || videoRef.current.error || videoRef.current.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) { finish(); return; }
     setStage("intro");
     const video = videoRef.current;
     video.currentTime = 0;
@@ -66,13 +67,36 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    const checkReady = () => { if (video.readyState >= 3 || video.error) setVideoReady(true); };
+    const portrait = matchMedia(PORTRAIT_MEDIA);
+    let restorePosition: (() => void) | undefined;
+    const selectFormat = () => {
+      const source = portrait.matches ? "/beile-entrance-mobile.mp4" : "/beile-entrance.mp4";
+      video.poster = portrait.matches ? "/beile-ambient-mobile.jpg" : "/beile-ambient.jpg";
+      if (!video.currentSrc || new URL(video.currentSrc).pathname === source) return;
+      const position = video.currentTime;
+      const resume = !video.paused;
+      if (restorePosition) video.removeEventListener("loadedmetadata", restorePosition);
+      restorePosition = () => {
+        video.currentTime = Math.min(position, Math.max(0, video.duration - .1));
+        if (resume) void video.play().catch(finish);
+      };
+      video.addEventListener("loadedmetadata", restorePosition, { once: true });
+      video.load();
+    };
+    const checkReady = () => { if (video.readyState >= 3 || video.error || video.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) setVideoReady(true); };
     // Cached media may have fired canplay before React hydrated the page.
     video.addEventListener("canplay", checkReady);
     video.addEventListener("error", checkReady);
-    const frame = requestAnimationFrame(checkReady);
-    return () => { cancelAnimationFrame(frame); video.removeEventListener("canplay", checkReady); video.removeEventListener("error", checkReady); };
-  }, []);
+    portrait.addEventListener("change", selectFormat);
+    const frame = requestAnimationFrame(() => { selectFormat(); checkReady(); });
+    return () => {
+      cancelAnimationFrame(frame);
+      video.removeEventListener("canplay", checkReady);
+      video.removeEventListener("error", checkReady);
+      portrait.removeEventListener("change", selectFormat);
+      if (restorePosition) video.removeEventListener("loadedmetadata", restorePosition);
+    };
+  }, [finish]);
 
   useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)");
@@ -117,14 +141,16 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
           <video
             ref={videoRef}
             className="hero-video"
-            src="/beile-entrance.mp4"
             poster="/beile-ambient.jpg"
             muted playsInline preload="auto" aria-hidden="true" tabIndex={-1}
             onCanPlay={() => setVideoReady(true)}
             onError={() => { setVideoReady(true); if (started.current) finish(); }}
             onTimeUpdate={(event) => { if (event.currentTarget.currentTime >= 2.85 && started.current) setRevealed(true); }}
             onEnded={finish}
-          />
+          >
+            <source src="/beile-entrance-mobile.mp4" media={PORTRAIT_MEDIA} type="video/mp4" onError={() => { setVideoReady(true); finish(); }} />
+            <source src="/beile-entrance.mp4" type="video/mp4" onError={() => { setVideoReady(true); finish(); }} />
+          </video>
 
           <div className="site-content" inert={!revealed} aria-hidden={!revealed}>
             <header className="site-header reveal-item" data-node-id="215:3644">

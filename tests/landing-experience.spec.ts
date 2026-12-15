@@ -8,6 +8,7 @@ test("automatic video reveals the Figma header, then transitions into the living
   await expect(page.locator(".landing")).toHaveAttribute("data-stage", "intro", { timeout: 12000 });
   await expect(page.locator("video")).toHaveJSProperty("muted", true);
   await expect(page.locator("video")).toHaveJSProperty("loop", false);
+  await expect.poll(() => page.locator("video").evaluate((v: HTMLVideoElement) => new URL(v.currentSrc).pathname)).toBe("/beile-entrance.mp4");
   await expect(page.locator(".landing")).toHaveAttribute("data-revealed", "true", { timeout: 10000 });
   await expect(page.locator(".landing")).toHaveAttribute("data-stage", "ambient", { timeout: 10000 });
   await expect(page.locator("video")).toHaveCSS("opacity", "0");
@@ -29,6 +30,7 @@ test("header and hero fit mobile and tablet and replay is available", async ({ p
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.locator(".landing")).toHaveAttribute("data-stage", "ambient", { timeout: 10000 });
+  await expect.poll(() => page.locator("video").evaluate((v: HTMLVideoElement) => new URL(v.currentSrc).pathname)).toBe("/beile-entrance-mobile.mp4");
   await expect(page.locator(".hero-title")).toHaveCSS("opacity", "1");
   await page.screenshot({ path: "test-results/landing-mobile.png" });
   for (const width of [320, 768, 1024]) {
@@ -36,6 +38,8 @@ test("header and hero fit mobile and tablet and replay is available", async ({ p
     expect(await page.locator("body").evaluate((body) => body.scrollWidth <= innerWidth)).toBe(true);
     const capsule = await page.locator(".header-capsule").boundingBox();
     expect(capsule!.width).toBeLessThanOrEqual(width);
+    const expected = width <= 900 ? "/beile-entrance-mobile.mp4" : "/beile-entrance.mp4";
+    await expect.poll(() => page.locator("video").evaluate((v: HTMLVideoElement) => new URL(v.currentSrc).pathname)).toBe(expected);
   }
   await page.getByRole("button", { name: "Login", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
