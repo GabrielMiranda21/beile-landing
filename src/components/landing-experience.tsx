@@ -35,6 +35,7 @@ function ActionDialog({ type, dialogRef }: { type: "login" | "signup"; dialogRef
 export function LandingExperience({ children }: { children?: ReactNode }) {
   const [stage, setStage] = useState<Stage>("loading");
   const [videoReady, setVideoReady] = useState(false);
+  const [pageReady, setPageReady] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [reduced, setReduced] = useState(false);
   const [run, setRun] = useState(0);
@@ -45,6 +46,38 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
   const started = useRef(false);
   const reducedRef = useRef(false);
   const replaying = useRef(false);
+  const videoFailed = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const settled = (image: HTMLImageElement) => {
+      // Include images below the fold and inside dialogs in the opening preload.
+      image.loading = "eager";
+      return image.decode().catch(() => {});
+    };
+    const background = new window.Image();
+    background.src = matchMedia(PORTRAIT_MEDIA).matches ? "/beile-ambient-mobile.jpg" : "/beile-ambient.jpg";
+    const pageLoaded = document.readyState === "complete" ? Promise.resolve() : new Promise<void>((resolve) => window.addEventListener("load", () => resolve(), { once: true }));
+    void Promise.allSettled([pageLoaded, document.fonts.ready, settled(background), ...Array.from(document.images, settled)]).then(() => {
+      if (!cancelled) setPageReady(true);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (revealed) return;
+    const root = document.documentElement;
+    root.setAttribute("data-beile-opening", "true");
+    window.scrollTo({ top: 0, behavior: "instant" });
+    const preventScroll = (event: Event) => event.preventDefault();
+    document.addEventListener("touchmove", preventScroll, { passive: false });
+    document.addEventListener("wheel", preventScroll, { passive: false });
+    return () => {
+      root.removeAttribute("data-beile-opening");
+      document.removeEventListener("touchmove", preventScroll);
+      document.removeEventListener("wheel", preventScroll);
+    };
+  }, [revealed]);
 
   const finish = useCallback(() => {
     videoRef.current?.pause();
@@ -57,7 +90,7 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
   }, []);
 
   const begin = useCallback(() => {
-    if (reducedRef.current || !videoRef.current || videoRef.current.error || videoRef.current.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) { finish(); return; }
+    if (reducedRef.current || videoFailed.current || !videoRef.current || videoRef.current.error || videoRef.current.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) { finish(); return; }
     setStage("intro");
     const video = videoRef.current;
     video.currentTime = 0;
@@ -130,7 +163,7 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
 
   return (
     <>
-      <div className="landing" data-stage={stage} data-revealed={revealed} data-reduced={reduced}>
+      <div className="landing" data-stage={stage} data-revealed={revealed} data-reduced={reduced} data-resources-ready={pageReady && (videoReady || reduced)}>
         <section className="hero-scene" aria-label="Apresentação da Beile">
           <div className="hero-atmosphere" aria-hidden="true">
             <div className="ambient-image" />
@@ -148,8 +181,8 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
             onTimeUpdate={(event) => { if (event.currentTarget.currentTime >= 2.85 && started.current) setRevealed(true); }}
             onEnded={finish}
           >
-            <source src="/beile-entrance-mobile.mp4" media={PORTRAIT_MEDIA} type="video/mp4" onError={() => { setVideoReady(true); finish(); }} />
-            <source src="/beile-entrance.mp4" type="video/mp4" onError={() => { setVideoReady(true); finish(); }} />
+            <source src="/beile-entrance-mobile.mp4" media={PORTRAIT_MEDIA} type="video/mp4" onError={() => { videoFailed.current = true; setVideoReady(true); if (started.current) finish(); }} />
+            <source src="/beile-entrance.mp4" type="video/mp4" onError={() => { videoFailed.current = true; setVideoReady(true); if (started.current) finish(); }} />
           </video>
 
           <div className="site-content" inert={!revealed} aria-hidden={!revealed}>
@@ -193,7 +226,7 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
       </div>
       <ActionDialog type="signup" dialogRef={signup} />
       <ActionDialog type="login" dialogRef={login} />
-      {stage === "loading" && <LoadingScreen key={run} onComplete={begin} minimumDuration={1200} resourceReady={videoReady || reduced} />}
+      {stage === "loading" && <LoadingScreen key={run} onComplete={begin} minimumDuration={4000} resourceReady={pageReady && (videoReady || reduced)} />}
     </>
   );
 }

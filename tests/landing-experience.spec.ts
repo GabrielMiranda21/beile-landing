@@ -6,10 +6,16 @@ test("automatic video reveals the Figma header, then transitions into the living
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
   await page.goto("/");
   await expect(page.locator(".landing")).toHaveAttribute("data-stage", "intro", { timeout: 12000 });
+  await expect(page.locator("html")).toHaveCSS("overflow", "hidden");
+  await expect(page.locator("video")).toHaveCSS("object-fit", "cover");
+  const videoBounds = await page.locator("video").boundingBox();
+  expect(videoBounds?.height).toBe(page.viewportSize()?.height);
+  expect(videoBounds?.width).toBe(page.viewportSize()?.width);
   await expect(page.locator("video")).toHaveJSProperty("muted", true);
   await expect(page.locator("video")).toHaveJSProperty("loop", false);
   await expect.poll(() => page.locator("video").evaluate((v: HTMLVideoElement) => new URL(v.currentSrc).pathname)).toBe("/beile-entrance.mp4");
   await expect(page.locator(".landing")).toHaveAttribute("data-revealed", "true", { timeout: 10000 });
+  await expect(page.locator("html")).not.toHaveAttribute("data-beile-opening");
   await expect(page.locator(".landing")).toHaveAttribute("data-stage", "ambient", { timeout: 10000 });
   await expect(page.locator("video")).toHaveCSS("opacity", "0");
   await expect(page.locator(".hero-title")).toHaveCSS("opacity", "1");
@@ -23,6 +29,19 @@ test("automatic video reveals the Figma header, then transitions into the living
   await expect(page).toHaveURL(/#como-funciona$/);
   await expect(page.getByRole("heading", { name: "Prepare seu espaço" })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("preloader waits for the page background and keeps scrolling locked", async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/beile-ambient.jpg", async (route) => { await held; await route.continue(); });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.getByTestId("brand-opening")).toBeVisible();
+  await page.waitForTimeout(4500);
+  await expect(page.locator(".landing")).toHaveAttribute("data-stage", "loading");
+  await expect(page.locator("html")).toHaveCSS("overflow", "hidden");
+  release();
+  await expect(page.locator(".landing")).toHaveAttribute("data-stage", "intro", { timeout: 12000 });
 });
 
 test("header and hero fit mobile and tablet and replay is available", async ({ page }) => {
@@ -56,4 +75,28 @@ test("blocked video falls back to a usable hero", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".landing")).toHaveAttribute("data-stage", "ambient", { timeout: 12000 });
   await expect(page.getByRole("button", { name: "Criar minha página" })).toBeVisible();
+});
+
+test("opening fills the viewport and blocks wheel, touch and keyboard scrolling", async ({ page }) => {
+  const touch = await page.context().newCDPSession(page);
+  for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await expect(page.locator(".landing")).toHaveAttribute("data-stage", "intro", { timeout: 12000 });
+    await page.locator("video").evaluate((video: HTMLVideoElement) => video.pause());
+    await expect(page.locator("body")).toHaveCSS("position", "fixed");
+    const bounds = await page.locator("video").boundingBox();
+    expect(bounds).toMatchObject({ x: 0, y: 0, width: viewport.width, height: viewport.height });
+    await expect(page.locator("video")).toHaveCSS("object-fit", "cover");
+    await page.mouse.wheel(0, 600);
+    await page.keyboard.press("PageDown");
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 150, y: 300 }] });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 150, y: 80 }] });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await page.getByRole("button", { name: "Pular abertura" }).click();
+    await expect(page.locator("body")).not.toHaveCSS("position", "fixed");
+    await page.mouse.wheel(0, 400);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  }
 });

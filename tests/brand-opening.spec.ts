@@ -11,11 +11,13 @@ test("loading prepares real media before starting the automatic intro", async ({
   await expect(opening).toBeFocused();
   await expect(opening.locator("img")).toHaveJSProperty("complete", true);
   await expect.poll(() => page.locator("video").evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(3);
-  await page.clock.runFor(600);
+  await page.clock.runFor(32);
+  await expect(page.locator(".landing")).toHaveAttribute("data-resources-ready", "true");
+  await page.clock.runFor(2000);
   await expect(opening.getByRole("status")).toHaveText("Preparando galáxia Beile");
-  await page.clock.runFor(450);
+  await page.clock.runFor(1500);
   await expect(opening.getByRole("status")).toHaveText("Pronto para exibição");
-  await page.clock.runFor(1000);
+  await page.clock.runFor(1200);
   await expect(opening).toHaveCount(0);
   await expect(page.locator(".landing")).toHaveAttribute("data-stage", "intro");
   await expect(page.getByRole("button", { name: "Pular abertura" })).toBeVisible();
@@ -32,6 +34,8 @@ test("never finishes loading before the logo response", async ({ page }) => {
   await expect(opening.locator(".opening-percent")).toHaveText("094%");
   release();
   await expect(opening.locator("img")).toHaveJSProperty("complete", true);
+  await page.clock.runFor(32);
+  await expect(page.locator(".landing")).toHaveAttribute("data-resources-ready", "true");
   await page.clock.runFor(1300);
   await expect(opening).toHaveCount(0);
 });
@@ -42,6 +46,8 @@ test("reduced motion skips the video and reveals the final scene", async ({ page
   const opening = page.getByTestId("brand-opening");
   await expect(opening).toBeFocused();
   await expect(opening.locator("img")).toHaveJSProperty("complete", true);
+  await page.clock.runFor(32);
+  await expect(page.locator(".landing")).toHaveAttribute("data-resources-ready", "true");
   await page.clock.runFor(700);
   await expect(opening).toHaveCount(0);
   await expect(page.locator(".landing")).toHaveAttribute("data-stage", "ambient");
@@ -56,7 +62,9 @@ test("a failed image cannot trap the visitor", async ({ page }) => {
   await expect(opening).toBeFocused();
   await expect(opening.locator(".logo-fallback")).toBeVisible();
   await expect.poll(() => page.locator("video").evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(3);
-  await page.clock.runFor(2400);
+  await page.clock.runFor(32);
+  await expect(page.locator(".landing")).toHaveAttribute("data-resources-ready", "true");
+  await page.clock.runFor(5000);
   await expect(opening).toHaveCount(0);
   await page.getByRole("button", { name: "Pular abertura" }).click();
   await expect(page.locator(".landing")).toHaveAttribute("data-revealed", "true");
