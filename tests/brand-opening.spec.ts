@@ -13,6 +13,11 @@ test("loading prepares real media before starting the automatic intro", async ({
   await expect.poll(() => page.locator("video").evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(3);
   await page.clock.runFor(32);
   await expect(page.locator(".landing")).toHaveAttribute("data-resources-ready", "true");
+  await expect(opening).toHaveCSS("background-image", /radial-gradient/);
+  await expect(opening).not.toHaveCSS("background-image", /url\(/);
+  await expect(page.locator("video")).toHaveAttribute("poster", "/beile-intro.jpg");
+  await expect(page.locator("video")).toHaveCSS("opacity", "1");
+  await expect(page.locator("video")).toHaveJSProperty("paused", true);
   await page.clock.runFor(2000);
   await expect(opening.getByRole("status")).toHaveText("Preparando galáxia Beile");
   await page.clock.runFor(1500);
@@ -21,6 +26,20 @@ test("loading prepares real media before starting the automatic intro", async ({
   await expect(opening).toHaveCount(0);
   await expect(page.locator(".landing")).toHaveAttribute("data-stage", "intro");
   await expect(page.getByRole("button", { name: "Pular abertura" })).toBeVisible();
+});
+
+test("mobile loading has a clean gradient while the video stays paused", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const opening = page.getByTestId("brand-opening");
+  await expect(opening).toBeFocused();
+  await page.clock.runFor(2400);
+  await expect(opening).toBeVisible();
+  await expect(opening).toHaveCSS("background-image", /radial-gradient/);
+  await expect(opening).not.toHaveCSS("background-image", /url\(/);
+  await expect(opening).toHaveCSS("opacity", "1");
+  await expect(page.locator("video")).toHaveJSProperty("paused", true);
+  await expect(page.locator("video")).toHaveJSProperty("currentTime", 0);
 });
 
 test("never finishes loading before the logo response", async ({ page }) => {

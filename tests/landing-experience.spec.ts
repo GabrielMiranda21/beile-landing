@@ -91,9 +91,15 @@ test("centered hero displays the agenda preview without horizontal overflow", as
     const preview = await page.locator(".product-preview").boundingBox();
     const introduction = await page.locator(".hero-introduction").boundingBox();
     expect(preview!.y).toBeGreaterThan(introduction!.y + introduction!.height);
-    for (const selector of [".hero-introduction", ".product-section", ".how-section"]) {
+    for (const selector of viewport.width <= 540 ? [".how-section"] : [".hero-introduction", ".product-section", ".how-section"]) {
       const section = await page.locator(selector).boundingBox();
       expect(section!.height).toBeGreaterThanOrEqual(viewport.height - 1);
+    }
+    if (viewport.width <= 540) {
+      const imageBounds = await image.boundingBox();
+      const shellBounds = await page.locator(".product-preview-shell").boundingBox();
+      expect(Math.abs(imageBounds!.width - shellBounds!.width)).toBeLessThan(10);
+      expect(preview!.y - introduction!.y - introduction!.height).toBeLessThanOrEqual(25);
     }
     await expect(page.getByText("Seu cliente agenda pelo link. Sem criar uma conta.")).toHaveCount(0);
     await expect(page.getByText("Mais espaço para o que importa")).toHaveCount(0);
@@ -122,14 +128,19 @@ test("wheel scrolling eases into position and reduced motion disables smoothing"
   await expect(page.locator("html")).toHaveCSS("scroll-behavior", "auto");
 });
 
-test("preview tilt follows scroll in both directions until the attached next section enters", async ({ page }) => {
+for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+test(`preview tilt follows scroll in both directions at ${viewport.width}px`, async ({ page }) => {
+  await page.setViewportSize(viewport);
   await page.goto("/");
   await page.getByRole("button", { name: "Pular abertura" }).click({ timeout: 12000 });
   const section = page.locator(".product-section");
   const shell = page.locator(".product-preview-shell");
+  await expect(page.locator(".product-preview")).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
   const { start, distance } = await section.evaluate((element) => {
     const bounds = element.getBoundingClientRect();
-    return { start: bounds.top + scrollY - innerHeight, distance: bounds.height };
+    const image = element.querySelector(".product-preview")!.getBoundingClientRect();
+    const start = Math.max(0, image.top + scrollY - innerHeight);
+    return { start, distance: bounds.bottom + scrollY - innerHeight - start };
   });
   const move = async (progress: number) => {
     await page.evaluate((top) => scrollTo({ top, behavior: "instant" }), start + distance * progress);
@@ -151,6 +162,7 @@ test("preview tilt follows scroll in both directions until the attached next sec
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(shell).toHaveCSS("transform", "none");
 });
+}
 
 test("opening fills the viewport and blocks wheel, touch and keyboard scrolling", async ({ page }) => {
   const touch = await page.context().newCDPSession(page);

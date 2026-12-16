@@ -69,9 +69,13 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
     const update = () => {
       frame = 0;
       const bounds = section.getBoundingClientRect();
-      // Finish precisely when the following section starts entering the viewport.
-      const progress = reduced ? 1 : Math.max(0, Math.min(1, (window.innerHeight - bounds.top) / bounds.height));
-      const maximumTilt = window.innerWidth <= 540 ? 8 : 12;
+      const preview = shell.parentElement?.getBoundingClientRect();
+      if (!preview) return;
+      // Animate while the image itself is visible, ending at the next section.
+      const start = Math.max(0, preview.top + window.scrollY - window.innerHeight);
+      const end = Math.max(start + 1, bounds.bottom + window.scrollY - window.innerHeight);
+      const progress = reduced ? 1 : Math.max(0, Math.min(1, (window.scrollY - start) / (end - start)));
+      const maximumTilt = window.innerWidth <= 540 ? 14 : 12;
       shell.style.setProperty("--preview-tilt", `${((1 - progress) * maximumTilt).toFixed(3)}deg`);
       section.dataset.scrollProgress = progress.toFixed(4);
     };
@@ -129,8 +133,10 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
     };
     const background = new window.Image();
     background.src = matchMedia(PORTRAIT_MEDIA).matches ? "/beile-ambient-mobile.jpg" : "/beile-ambient.jpg";
+    const openingBackground = new window.Image();
+    openingBackground.src = matchMedia(PORTRAIT_MEDIA).matches ? "/beile-intro-mobile.jpg" : "/beile-intro.jpg";
     const pageLoaded = document.readyState === "complete" ? Promise.resolve() : new Promise<void>((resolve) => window.addEventListener("load", () => resolve(), { once: true }));
-    void Promise.allSettled([pageLoaded, document.fonts.ready, settled(background), ...Array.from(document.images, settled)]).then(() => {
+    void Promise.allSettled([pageLoaded, document.fonts.ready, settled(background), settled(openingBackground), ...Array.from(document.images, settled)]).then(() => {
       if (!cancelled) setPageReady(true);
     });
     return () => { cancelled = true; };
@@ -176,7 +182,7 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
     let restorePosition: (() => void) | undefined;
     const selectFormat = () => {
       const source = portrait.matches ? "/beile-entrance-mobile.mp4" : "/beile-entrance.mp4";
-      video.poster = portrait.matches ? "/beile-ambient-mobile.jpg" : "/beile-ambient.jpg";
+      video.poster = portrait.matches ? "/beile-intro-mobile.jpg" : "/beile-intro.jpg";
       if (!video.currentSrc || new URL(video.currentSrc).pathname === source) return;
       const position = video.currentTime;
       const resume = !video.paused;
@@ -225,6 +231,7 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
 
   const replay = () => {
     videoRef.current?.pause();
+    if (videoRef.current) videoRef.current.currentTime = 0;
     started.current = false;
     replaying.current = true;
     setRevealed(false);
@@ -246,7 +253,7 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
           <video
             ref={videoRef}
             className="hero-video"
-            poster="/beile-ambient.jpg"
+            poster="/beile-intro.jpg"
             muted playsInline preload="auto" aria-hidden="true" tabIndex={-1}
             onCanPlay={() => setVideoReady(true)}
             onError={() => { setVideoReady(true); if (started.current) finish(); }}

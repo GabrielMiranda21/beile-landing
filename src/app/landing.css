@@ -17,8 +17,9 @@ html[data-beile-opening] body, html:has(.landing[data-revealed='false']) body { 
 .hero-video { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100dvh; max-width: none; object-fit: cover; object-position: center; opacity: 1; background: #f7f8fc; }
 [data-stage='intro'] .hero-video { position: fixed; }
 [data-stage='ambient'] .hero-video { opacity: 0; transition: opacity 1400ms ease; }
-[data-stage='loading'] .hero-video { opacity: 0; }
+[data-stage='loading'] .hero-video { opacity: 1; position: fixed; }
 [data-stage='loading'] .hero-atmosphere { opacity: 0; }
+[data-revealed='false'] .site-content { visibility: hidden; }
 .site-content { position: relative; min-height: inherit; display: flex; flex-direction: column; }
 .hero-introduction { min-height: 100svh; display: flex; flex-direction: column; }
 .site-header { width: 100%; max-width: calc(var(--content-width) + 2 * var(--page-gutter)); margin: 0 auto; padding: 24px var(--page-gutter); }
@@ -99,13 +100,15 @@ html[data-beile-opening] body, html:has(.landing[data-revealed='false']) body { 
 @media(max-width: 800px) { .landing { --page-gutter: 28px; } .hero-content { padding-top: 64px; } .hero-title { max-width: 650px; font-size: 52px; } .hero-description { max-width: 540px; } .product-preview-shell { border-width: 6px; border-radius: 20px 20px 0 0; } .how-steps { gap: 24px; } .header-login { width: auto; } .header-signup { width: auto; } }
 @media(max-width: 540px) {
  .landing { --page-gutter: 20px; } 
+ .hero-introduction { min-height: calc(100svh - 160px); }
  .site-header { padding-top: 16px; padding-bottom: 16px; } .header-capsule { min-height: 66px; padding: 8px 12px 8px 16px; } .header-logo { width: 90px; height: 44px; }
  .header-actions { gap: 4px; } .header-login { font-size: 12px; padding-inline: 12px; min-height: 44px; } .header-signup { font-size: 12px; min-height: 44px; padding: 12px 14px; }
- .hero-content { padding-block: 48px; } .hero-eyebrow { font-size: 9px; margin-bottom: 20px; }
+ .hero-content { padding-top: 48px; padding-bottom: 24px; } .hero-eyebrow { font-size: 9px; margin-bottom: 20px; }
  .hero-title { font-size: clamp(35px, 9.5vw, 48px); line-height: 1.12; letter-spacing: -.05em; text-wrap: balance; }
  .hero-description { margin-top: 22px; font-size: 14px; line-height: 1.7; } .hero-actions { width: 100%; max-width: 400px; margin-top: 28px; flex-direction: column; gap: 10px; } .hero-actions .button { width: 100%; min-height: 52px; }
  
- .product-preview { text-align: left; } .product-preview-shell { aspect-ratio: 1.15; border-width: 4px; border-bottom: 0; border-radius: 16px 16px 0 0; } .product-preview-image { width: 760px; margin-left: -52px; } .product-preview::after { height: 22%; }
+ .product-section { min-height: 0; padding: 24px 12px 0; }
+ .product-preview { text-align: left; perspective: 900px; } .product-preview-shell { aspect-ratio: 1440 / 1160; border-width: 4px; border-bottom: 0; border-radius: 16px 16px 0 0; } .product-preview-image { width: 100%; margin-left: 0; } .product-preview::after { height: 12%; }
  .product-details { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; } .benefits-content h2 { margin-bottom: 36px; } .benefits-section { padding-block: 64px; } .benefits-description { font-size: 14px; margin-top: 36px; }
  .how-section { padding-block: 76px; } .how-steps { grid-template-columns: 1fr; gap: 32px; margin-top: 40px; } .how-step h3 { margin-top: 12px; }
  .landing-footer { flex-wrap: wrap; gap: 12px; } .landing-footer button { width: 100%; text-align: left; } .dialog-content { padding: 32px 24px; }
