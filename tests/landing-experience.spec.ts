@@ -77,6 +77,81 @@ test("blocked video falls back to a usable hero", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Criar minha página" })).toBeVisible();
 });
 
+test("centered hero displays the agenda preview without horizontal overflow", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const viewport of [{ width: 1440, height: 1000 }, { width: 768, height: 1024 }, { width: 390, height: 844 }, { width: 320, height: 740 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await expect(page.locator(".landing")).toHaveAttribute("data-stage", "ambient", { timeout: 12000 });
+    const image = page.getByRole("img", { name: "Agenda da Beile com atendimentos, clientes, serviços, status e calendário." });
+    await expect(image).toHaveJSProperty("complete", true);
+    expect(await image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(page.locator(".hero-content")).toHaveCSS("text-align", "center");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    const preview = await page.locator(".product-preview").boundingBox();
+    const introduction = await page.locator(".hero-introduction").boundingBox();
+    expect(preview!.y).toBeGreaterThan(introduction!.y + introduction!.height);
+    for (const selector of [".hero-introduction", ".product-section", ".how-section"]) {
+      const section = await page.locator(selector).boundingBox();
+      expect(section!.height).toBeGreaterThanOrEqual(viewport.height - 1);
+    }
+    await expect(page.getByText("Seu cliente agenda pelo link. Sem criar uma conta.")).toHaveCount(0);
+    await expect(page.getByText("Mais espaço para o que importa")).toHaveCount(0);
+    expect(Math.abs(preview!.x + preview!.width / 2 - viewport.width / 2)).toBeLessThan(2);
+    if (viewport.width === 1440 || viewport.width === 390) {
+      await image.scrollIntoViewIfNeeded();
+      await image.evaluate((img: HTMLImageElement) => img.decode());
+      await expect(page.locator(".product-preview")).toHaveCSS("opacity", "1");
+      await expect(page.locator(".continuation")).toHaveCSS("opacity", "1");
+      await page.screenshot({ path: `test-results/hero-preview-${viewport.width}.png`, fullPage: true });
+    }
+  }
+});
+
+test("wheel scrolling eases into position and reduced motion disables smoothing", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Pular abertura" }).click({ timeout: 12000 });
+  await expect(page.locator("html")).toHaveClass(/lenis/);
+  await page.mouse.move(1000, 400);
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBeLessThan(400);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(399);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator("html")).not.toHaveClass(/lenis/);
+  await expect(page.locator("html")).toHaveCSS("scroll-behavior", "auto");
+});
+
+test("preview tilt follows scroll in both directions until the attached next section enters", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Pular abertura" }).click({ timeout: 12000 });
+  const section = page.locator(".product-section");
+  const shell = page.locator(".product-preview-shell");
+  const { start, distance } = await section.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    return { start: bounds.top + scrollY - innerHeight, distance: bounds.height };
+  });
+  const move = async (progress: number) => {
+    await page.evaluate((top) => scrollTo({ top, behavior: "instant" }), start + distance * progress);
+    await expect.poll(async () => Number(await section.getAttribute("data-scroll-progress"))).toBeCloseTo(Math.min(progress, 1), 2);
+    return shell.evaluate((element) => parseFloat((element as HTMLElement).style.getPropertyValue("--preview-tilt")));
+  };
+  const early = await move(.2);
+  const late = await move(.8);
+  expect(late).toBeLessThan(early);
+  const reversed = await move(.35);
+  expect(reversed).toBeGreaterThan(late);
+  expect(await move(1)).toBe(0);
+  const next = await page.locator(".benefits-section").boundingBox();
+  const preview = await section.boundingBox();
+  expect(Math.abs(next!.y - preview!.y - preview!.height)).toBeLessThan(2);
+  expect(next!.y).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
+  expect(await move(1.2)).toBe(0);
+  await expect(page.locator(".product-detail")).toHaveCount(6);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(shell).toHaveCSS("transform", "none");
+});
+
 test("opening fills the viewport and blocks wheel, touch and keyboard scrolling", async ({ page }) => {
   const touch = await page.context().newCDPSession(page);
   for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 844, height: 390 }]) {

@@ -1,12 +1,22 @@
 "use client";
 
 import Image from "next/image";
+import Lenis from "lenis";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { LoadingScreen } from "./brand-opening";
 
 type Stage = "loading" | "intro" | "ambient";
 const PORTRAIT_MEDIA = "(max-width: 1024px) and (orientation: portrait)";
+const AGENDA_PREVIEW = "/beile-agenda-atualizada.png";
+const PRODUCT_DETAILS = [
+  { title: "Serviços e preços", x: 460, y: 435, size: 300 },
+  { title: "Horários disponíveis", x: 148, y: 755, size: 400 },
+  { title: "Novos pedidos", x: 725, y: 890, size: 280 },
+  { title: "Status dos atendimentos", x: 620, y: 440, size: 300 },
+  { title: "Seu calendário", x: 1020, y: 290, size: 380 },
+  { title: "Seu link de agendamento", x: 715, y: 775, size: 310 },
+];
 const STARS = Array.from({ length: 72 }, (_, i) => {
   const n = (seed: number) => { let v = Math.imul(seed ^ 61, 0x45d9f3b); v ^= v >>> 16; v = Math.imul(v, 0x45d9f3b); return (v >>> 0) / 4294967296; };
   let x = n(i + 1) * 100;
@@ -16,7 +26,7 @@ const STARS = Array.from({ length: 72 }, (_, i) => {
   return { x: round(x), y: round(y), size: i % 9 === 0 ? 8 : round(1 + n(i + 33) * 2), duration: round(3 + n(i + 16) * 5), delay: round(-n(i + 4) * 9) };
 });
 
-function ActionDialog({ type, dialogRef }: { type: "login" | "signup"; dialogRef: React.RefObject<HTMLDialogElement | null> }) {
+function ActionDialog({ type, dialogRef, onLearnMore }: { type: "login" | "signup"; dialogRef: React.RefObject<HTMLDialogElement | null>; onLearnMore: () => void }) {
   const signup = type === "signup";
   return (
     <dialog ref={dialogRef} className="landing-dialog" aria-labelledby={`${type}-title`} onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
@@ -26,7 +36,7 @@ function ActionDialog({ type, dialogRef }: { type: "login" | "signup"; dialogRef
         <p className="eyebrow">Um novo tempo para cuidar</p>
         <h2 id={`${type}-title`}>{signup ? "Seu próximo capítulo está chegando." : "Seu espaço na Beile."}</h2>
         <p>{signup ? "Estamos preparando a Beile para receber você. A criação da sua página estará disponível em breve." : "A área de acesso estará disponível em breve. Enquanto isso, conheça uma forma mais simples de organizar seus agendamentos."}</p>
-        <form method="dialog"><button className="button button-primary" onClick={() => document.getElementById("como-funciona")?.scrollIntoView({ behavior: "smooth" })}>Conhecer como funciona <span aria-hidden="true">↗</span></button></form>
+        <form method="dialog"><button className="button button-primary" onClick={onLearnMore}>Conhecer como funciona <span aria-hidden="true">↗</span></button></form>
       </div>
     </dialog>
   );
@@ -47,6 +57,68 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
   const reducedRef = useRef(false);
   const replaying = useRef(false);
   const videoFailed = useRef(false);
+  const smoothScroll = useRef<Lenis | null>(null);
+  const productSection = useRef<HTMLElement>(null);
+  const productShell = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const section = productSection.current;
+    const shell = productShell.current;
+    if (!revealed || !section || !shell) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const bounds = section.getBoundingClientRect();
+      // Finish precisely when the following section starts entering the viewport.
+      const progress = reduced ? 1 : Math.max(0, Math.min(1, (window.innerHeight - bounds.top) / bounds.height));
+      const maximumTilt = window.innerWidth <= 540 ? 8 : 12;
+      shell.style.setProperty("--preview-tilt", `${((1 - progress) * maximumTilt).toFixed(3)}deg`);
+      section.dataset.scrollProgress = progress.toFixed(4);
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+    update();
+    if (reduced) return;
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    const observer = new ResizeObserver(schedule);
+    observer.observe(section);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [revealed, reduced]);
+
+  useEffect(() => {
+    if (!revealed || reduced) return;
+    const lenis = new Lenis({
+      autoRaf: true,
+      smoothWheel: true,
+      syncTouch: false,
+      lerp: .12,
+      prevent: (node) => Boolean(node.closest("dialog")),
+    });
+    smoothScroll.current = lenis;
+    return () => {
+      lenis.destroy();
+      smoothScroll.current = null;
+    };
+  }, [revealed, reduced]);
+
+  const scrollToSection = (hash: string) => {
+    const target = document.getElementById(hash.slice(1));
+    if (!target) return;
+    if (window.location.hash !== hash) window.history.pushState(null, "", hash);
+    if (smoothScroll.current) smoothScroll.current.scrollTo(target, { duration: .9 });
+    else target.scrollIntoView({ behavior: "auto" });
+  };
+  const navigate = (event: MouseEvent<HTMLAnchorElement>, hash: string) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    scrollToSection(hash);
+  };
+  const learnMore = () => requestAnimationFrame(() => scrollToSection("#como-funciona"));
 
   useEffect(() => {
     let cancelled = false;
@@ -186,9 +258,10 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
           </video>
 
           <div className="site-content" inert={!revealed} aria-hidden={!revealed}>
+            <div className="hero-introduction">
             <header className="site-header reveal-item" data-node-id="215:3644">
               <div className="header-capsule">
-                <a href="#inicio" className="brand-link" aria-label="Beile — início"><Image src="/beile-logo.svg" alt="Beile" width={134} height={66} unoptimized className="header-logo" /></a>
+                <a href="#inicio" onClick={(event) => navigate(event, "#inicio")} className="brand-link" aria-label="Beile — início"><Image src="/beile-logo.svg" alt="Beile" width={134} height={66} unoptimized className="header-logo" /></a>
                 <nav aria-label="Acesso à Beile" className="header-actions">
                   <button className="button button-text header-login" onClick={() => login.current?.showModal()}>Login</button>
                   <button className="button button-primary header-signup" onClick={() => signup.current?.showModal()}>Cadastre-se</button>
@@ -202,18 +275,51 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
               <p className="hero-description reveal-item" data-node-id="229:30">Uma página com seus serviços, preços e horários disponíveis. Compartilhe seu link e acompanhe os agendamentos em um só lugar.</p>
               <div className="hero-actions reveal-item">
                 <button className="button button-primary button-large" onClick={() => signup.current?.showModal()}>Criar minha página <span aria-hidden="true">↗</span></button>
-                <a href="#como-funciona" className="button button-secondary button-large">Ver como funciona <span aria-hidden="true">↓</span></a>
+                <a href="#como-funciona" onClick={(event) => navigate(event, "#como-funciona")} className="button button-secondary button-large">Ver como funciona <span aria-hidden="true">↓</span></a>
               </div>
-              <p className="hero-note reveal-item"><span aria-hidden="true" className="note-dot" />Seu cliente agenda pelo link. Sem criar uma conta.</p>
             </main>
-            <a href="#como-funciona" className="hero-scroll reveal-item"><span>Mais espaço para o que importa</span><span aria-hidden="true">↓</span></a>
+            </div>
+            <section ref={productSection} className="product-section" aria-label="Conheça a agenda Beile">
+              <figure className="product-preview reveal-item" aria-label="Prévia do sistema Beile">
+                <div ref={productShell} className="product-preview-shell">
+                  <Image
+                    src={AGENDA_PREVIEW}
+                    alt="Agenda da Beile com atendimentos, clientes, serviços, status e calendário."
+                    width={1440}
+                    height={1160}
+                    sizes="(max-width: 540px) 760px, (max-width: 1296px) 90vw, 1120px"
+                    loading="eager"
+                    unoptimized
+                    className="product-preview-image"
+                  />
+                </div>
+                <figcaption className="sr-only">Uma prévia da sua rotina organizada na Beile.</figcaption>
+              </figure>
+            </section>
           </div>
           {stage === "intro" && <button className="skip-intro" onClick={() => { videoRef.current?.pause(); finish(); }}>Pular abertura <span aria-hidden="true">→</span></button>}
         </section>
 
         <div className="continuation" inert={!revealed} aria-hidden={!revealed}>
+          <section className="benefits-section" aria-labelledby="benefits-title">
+            <div className="benefits-content">
+              <p className="eyebrow">Mais leveza no seu dia</p>
+              <h2 id="benefits-title">Sua agenda organizada.<br /><span>Mais tempo para cuidar de quem chega.</span></h2>
+              <div className="product-details">
+                {PRODUCT_DETAILS.map(({ title, x, y, size }) => (
+                  <figure className="product-detail" key={title}>
+                    <div className="product-detail-visual" aria-hidden="true">
+                      <Image src={AGENDA_PREVIEW} alt="" width={1440} height={1160} unoptimized loading="eager" style={{ width: `${1440 / size * 100}%`, left: `${-x / size * 100}%`, top: `${-y / size * 100}%` }} />
+                    </div>
+                    <figcaption>{title}</figcaption>
+                  </figure>
+                ))}
+              </div>
+              <p className="benefits-description">Apresente seus serviços, mostre os horários disponíveis e receba agendamentos em uma página só sua. Com a Beile, seus clientes escolhem quando marcar e você acompanha tudo em um só lugar.</p>
+            </div>
+          </section>
           <section id="como-funciona" className="how-section">
-            <div className="how-intro"><p className="eyebrow">Simples desde o primeiro agendamento</p><h2>Sua agenda organizada.<br /><span>Mais tempo para cuidar.</span></h2><p>Do seu link ao próximo atendimento, em três passos.</p></div>
+            <div className="how-intro"><p className="eyebrow">Simples desde o primeiro agendamento</p><h2>Do seu link ao próximo atendimento,<br /><span>em três passos.</span></h2><p>Prepare sua página, compartilhe e acompanhe cada novo horário.</p></div>
             <div className="how-steps">{[
               ["01", "Prepare seu espaço", "Cadastre seus serviços, preços e horários de atendimento."],
               ["02", "Compartilhe seu link", "Coloque sua página na bio do Instagram e envie pelo WhatsApp."],
@@ -224,8 +330,8 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
           <footer className="landing-footer"><Image src="/beile-logo.svg" alt="Beile" width={134} height={66} unoptimized className="footer-logo" /><p>Beleza em seu próprio ritmo.</p><button ref={replayRef} className="replay-button" onClick={replay}>Rever tela de carregamento</button></footer>
         </div>
       </div>
-      <ActionDialog type="signup" dialogRef={signup} />
-      <ActionDialog type="login" dialogRef={login} />
+      <ActionDialog type="signup" dialogRef={signup} onLearnMore={learnMore} />
+      <ActionDialog type="login" dialogRef={login} onLearnMore={learnMore} />
       {stage === "loading" && <LoadingScreen key={run} onComplete={begin} minimumDuration={4000} resourceReady={pageReady && (videoReady || reduced)} />}
     </>
   );

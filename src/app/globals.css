@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource-variable/sora";
+@import "lenis/dist/lenis.css";
 @import "./landing.css";
 
 :root {
