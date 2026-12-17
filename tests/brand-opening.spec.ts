@@ -16,7 +16,7 @@ test("loading prepares real media before starting the automatic intro", async ({
   await expect(opening).toHaveCSS("background-image", /radial-gradient/);
   await expect(opening).not.toHaveCSS("background-image", /url\(/);
   await expect(page.locator("video")).toHaveAttribute("poster", "/beile-intro.jpg");
-  await expect(page.locator("video")).toHaveCSS("opacity", "1");
+  await expect(page.locator("video")).toHaveCSS("opacity", "0");
   await expect(page.locator("video")).toHaveJSProperty("paused", true);
   await page.clock.runFor(2000);
   await expect(opening.getByRole("status")).toHaveText("Preparando galáxia Beile");
@@ -38,6 +38,7 @@ test("mobile loading has a clean gradient while the video stays paused", async (
   await expect(opening).toHaveCSS("background-image", /radial-gradient/);
   await expect(opening).not.toHaveCSS("background-image", /url\(/);
   await expect(opening).toHaveCSS("opacity", "1");
+  await expect(page.locator("video")).toHaveCSS("opacity", "0");
   await expect(page.locator("video")).toHaveJSProperty("paused", true);
   await expect(page.locator("video")).toHaveJSProperty("currentTime", 0);
 });

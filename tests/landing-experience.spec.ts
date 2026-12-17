@@ -77,6 +77,25 @@ test("blocked video falls back to a usable hero", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Criar minha página" })).toBeVisible();
 });
 
+test("mobile video stays hidden until playback and enters from above the viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const video = page.locator("video");
+  await expect(video).toHaveCSS("opacity", "0");
+  await expect(page.locator(".landing")).toHaveAttribute("data-video-playing", "true", { timeout: 12000 });
+  await expect(video).toHaveJSProperty("paused", false);
+  await expect(video).toHaveCSS("animation-name", "star-enter-from-above");
+  await video.evaluate((element) => {
+    for (const animation of element.getAnimations()) { animation.pause(); animation.currentTime = 0; }
+  });
+  const entryBounds = await video.boundingBox();
+  expect(entryBounds!.y).toBeLessThan(-150);
+  expect(entryBounds!.width).toBeGreaterThan(390);
+  await video.evaluate((element) => { for (const animation of element.getAnimations()) animation.finish(); });
+  const finalBounds = await video.boundingBox();
+  expect(finalBounds).toMatchObject({ x: 0, y: 0, width: 390, height: 844 });
+});
+
 test("centered hero displays the agenda preview without horizontal overflow", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 768, height: 1024 }, { width: 390, height: 844 }, { width: 320, height: 740 }]) {
@@ -173,7 +192,10 @@ test("opening fills the viewport and blocks wheel, touch and keyboard scrolling"
     await page.locator("video").evaluate((video: HTMLVideoElement) => video.pause());
     await expect(page.locator("body")).toHaveCSS("position", "fixed");
     const bounds = await page.locator("video").boundingBox();
-    expect(bounds).toMatchObject({ x: 0, y: 0, width: viewport.width, height: viewport.height });
+    expect(bounds!.x).toBeLessThanOrEqual(0);
+    expect(bounds!.y).toBeLessThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeGreaterThanOrEqual(viewport.width - 1);
+    expect(bounds!.y + bounds!.height).toBeGreaterThanOrEqual(viewport.height - 1);
     await expect(page.locator("video")).toHaveCSS("object-fit", "cover");
     await page.mouse.wheel(0, 600);
     await page.keyboard.press("PageDown");

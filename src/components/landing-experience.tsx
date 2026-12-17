@@ -5,6 +5,7 @@ import Lenis from "lenis";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { LoadingScreen } from "./brand-opening";
+import { ProductOrbit } from "./product-orbit";
 
 type Stage = "loading" | "intro" | "ambient";
 const PORTRAIT_MEDIA = "(max-width: 1024px) and (orientation: portrait)";
@@ -45,6 +46,7 @@ function ActionDialog({ type, dialogRef, onLearnMore }: { type: "login" | "signu
 export function LandingExperience({ children }: { children?: ReactNode }) {
   const [stage, setStage] = useState<Stage>("loading");
   const [videoReady, setVideoReady] = useState(false);
+  const [videoPlaying, setVideoPlaying] = useState(false);
   const [pageReady, setPageReady] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [reduced, setReduced] = useState(false);
@@ -100,7 +102,7 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
       autoRaf: true,
       smoothWheel: true,
       syncTouch: false,
-      lerp: .12,
+      lerp: .08,
       prevent: (node) => Boolean(node.closest("dialog")),
     });
     smoothScroll.current = lenis;
@@ -114,7 +116,7 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
     const target = document.getElementById(hash.slice(1));
     if (!target) return;
     if (window.location.hash !== hash) window.history.pushState(null, "", hash);
-    if (smoothScroll.current) smoothScroll.current.scrollTo(target, { duration: .9 });
+    if (smoothScroll.current) smoothScroll.current.scrollTo(target, { duration: 1.05 });
     else target.scrollIntoView({ behavior: "auto" });
   };
   const navigate = (event: MouseEvent<HTMLAnchorElement>, hash: string) => {
@@ -170,6 +172,7 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
   const begin = useCallback(() => {
     if (reducedRef.current || videoFailed.current || !videoRef.current || videoRef.current.error || videoRef.current.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) { finish(); return; }
     setStage("intro");
+    setVideoPlaying(false);
     const video = videoRef.current;
     video.currentTime = 0;
     void video.play().catch(finish);
@@ -232,6 +235,7 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
   const replay = () => {
     videoRef.current?.pause();
     if (videoRef.current) videoRef.current.currentTime = 0;
+    setVideoPlaying(false);
     started.current = false;
     replaying.current = true;
     setRevealed(false);
@@ -242,7 +246,7 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
 
   return (
     <>
-      <div className="landing" data-stage={stage} data-revealed={revealed} data-reduced={reduced} data-resources-ready={pageReady && (videoReady || reduced)}>
+      <div className="landing" data-stage={stage} data-video-playing={videoPlaying} data-revealed={revealed} data-reduced={reduced} data-resources-ready={pageReady && (videoReady || reduced)}>
         <section className="hero-scene" aria-label="Apresentação da Beile">
           <div className="hero-atmosphere" aria-hidden="true">
             <div className="ambient-image" />
@@ -256,6 +260,7 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
             poster="/beile-intro.jpg"
             muted playsInline preload="auto" aria-hidden="true" tabIndex={-1}
             onCanPlay={() => setVideoReady(true)}
+            onPlaying={() => setVideoPlaying(true)}
             onError={() => { setVideoReady(true); if (started.current) finish(); }}
             onTimeUpdate={(event) => { if (event.currentTarget.currentTime >= 2.85 && started.current) setRevealed(true); }}
             onEnded={finish}
@@ -312,16 +317,7 @@ export function LandingExperience({ children }: { children?: ReactNode }) {
             <div className="benefits-content">
               <p className="eyebrow">Mais leveza no seu dia</p>
               <h2 id="benefits-title">Sua agenda organizada.<br /><span>Mais tempo para cuidar de quem chega.</span></h2>
-              <div className="product-details">
-                {PRODUCT_DETAILS.map(({ title, x, y, size }) => (
-                  <figure className="product-detail" key={title}>
-                    <div className="product-detail-visual" aria-hidden="true">
-                      <Image src={AGENDA_PREVIEW} alt="" width={1440} height={1160} unoptimized loading="eager" style={{ width: `${1440 / size * 100}%`, left: `${-x / size * 100}%`, top: `${-y / size * 100}%` }} />
-                    </div>
-                    <figcaption>{title}</figcaption>
-                  </figure>
-                ))}
-              </div>
+              <ProductOrbit items={PRODUCT_DETAILS} imageSrc={AGENDA_PREVIEW} enabled={revealed} reduced={reduced} />
               <p className="benefits-description">Apresente seus serviços, mostre os horários disponíveis e receba agendamentos em uma página só sua. Com a Beile, seus clientes escolhem quando marcar e você acompanha tudo em um só lugar.</p>
             </div>
           </section>

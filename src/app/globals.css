@@ -11,6 +11,7 @@
   --beile-purple: #543254;
   --beile-graphite: #1d202b;
   --beile-muted: #5a5d5e;
+  --beile-opening-background: radial-gradient(ellipse at 50% 44%, #e7e6ed 0%, #dedde4 65%, #cecdd7 100%);
 }
 
 body {
@@ -28,7 +29,7 @@ body {
 
 .brand-opening {
   min-height: 100svh;
-  background: radial-gradient(ellipse at 50% 44%, #e7e6ed 0%, #dedde4 65%, #cecdd7 100%);
+  background: var(--beile-opening-background);
   opacity: 1;
   transform: scale(1);
   transition: opacity 500ms ease, transform 500ms cubic-bezier(.22, 1, .36, 1);
@@ -41,7 +42,7 @@ body {
 }
 
 @media (max-width: 1024px) and (orientation: portrait) {
-  .brand-opening { background-image: radial-gradient(ellipse at 50% 44%, #e3e1e4 0%, #dedde3 65%, #d0d1d8 100%); }
+  :root { --beile-opening-background: radial-gradient(ellipse at 50% 44%, #e3e1e4 0%, #dedde3 65%, #d0d1d8 100%); }
 }
 
 .opening-eyebrow,
